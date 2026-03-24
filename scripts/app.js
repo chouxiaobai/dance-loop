@@ -18,10 +18,13 @@ const App = {
    * 初始化应用
    */
   init() {
-    console.log('动作分解学习工具启动...');
+    console.log('Dance Loop 启动...');
 
     // 获取 DOM 元素
     this.getElements();
+
+    // 初始化国际化
+    I18n.init();
 
     // 初始化各模块
     this.initPlayer();
@@ -247,7 +250,7 @@ const App = {
 
     // 清除
     this.elements.btnClear.addEventListener('click', () => {
-      if (confirm('确定清除所有分割点吗？此操作不可恢复。')) {
+      if (confirm(I18n.t('confirm.clear'))) {
         Timeline.clearMarkers();
         this.updateSegmentList();
         Storage.clear();
@@ -262,6 +265,12 @@ const App = {
         this.runAutoAnalysis();
       });
     }
+
+    // 语言切换
+    document.getElementById('btnLangToggle').addEventListener('click', () => {
+      I18n.toggle();
+      this.updateSegmentList();
+    });
 
     // 键盘快捷键
     document.addEventListener('keydown', (e) => {
@@ -340,7 +349,7 @@ const App = {
    * 更新播放按钮状态
    */
   updatePlayButton(isPlaying) {
-    this.elements.btnPlay.textContent = isPlaying ? '⏸ 暂停' : '▶ 播放';
+    this.elements.btnPlay.textContent = isPlaying ? I18n.t('player.pause') : I18n.t('player.play');
 
     // 控制中央大播放按钮的显示/隐藏
     if (isPlaying) {
@@ -359,12 +368,12 @@ const App = {
     const ranges = Timeline.getSegmentRanges();
     this.state.segments = ranges;
 
-    this.elements.segmentCount.textContent = `${ranges.length} 个片段`;
+    this.elements.segmentCount.textContent = I18n.t('segment.count', { n: ranges.length });
 
     if (ranges.length === 0) {
       this.elements.segmentList.innerHTML = `
         <p class="text-slate-500 text-sm text-center py-4">
-          在时间轴上点击添加分割点
+          ${I18n.t('segment.empty')}
         </p>
       `;
       return;
@@ -530,7 +539,8 @@ const App = {
       segmentRanges: Timeline.getSegmentRanges(),
     };
 
-    Storage.exportToFile(data, `动作分解_${timestamp}.json`);
+    const filename = I18n.t('export.filename', { t: timestamp });
+    Storage.exportToFile(data, filename);
   },
 
   /**
@@ -575,13 +585,13 @@ const App = {
   async runAutoAnalysis() {
     // 检查模块是否加载
     if (typeof AudioAnalyzer === 'undefined') {
-      alert('音频分析模块未加载，请刷新页面重试');
+      alert(I18n.t('alert.analyzerError'));
       return;
     }
 
     // 确认是否覆盖现有分割点
     if (Timeline.getMarkers().length > 0) {
-      if (!confirm('自动分析将清除现有分割点，确定继续吗？')) {
+      if (!confirm(I18n.t('confirm.autoAnalyze'))) {
         return;
       }
       Timeline.clearMarkers();
@@ -590,7 +600,7 @@ const App = {
     // 显示进度
     this.elements.analysisProgress.classList.remove('hidden');
     this.elements.btnAutoAnalyze.disabled = true;
-    this.elements.btnAutoAnalyze.innerHTML = '<span>⏳</span> 节拍分析中...';
+    this.elements.btnAutoAnalyze.innerHTML = `<span>⏳</span> <span>${I18n.t('player.analyzing')}</span>`;
 
     try {
       const videoSrc = this.elements.video.currentSrc || this.elements.video.src;
@@ -600,12 +610,12 @@ const App = {
       );
 
       if (!analysisResult.boundaries || analysisResult.boundaries.length === 0) {
-        throw new Error('未检测到动作边界，请确认视频有音频轨道');
+        throw new Error(I18n.t('alert.noBoundaries'));
       }
 
       Timeline.clearMarkers();
       analysisResult.boundaries.forEach((boundary, index) => {
-        Timeline.addMarker(boundary.time, `动作${index + 1}`);
+        Timeline.addMarker(boundary.time, I18n.t('segment.defaultName', { n: index + 1 }));
       });
 
       this.updateSegmentList();
@@ -614,16 +624,16 @@ const App = {
       setTimeout(() => {
         this.elements.analysisProgress.classList.add('hidden');
         this.elements.btnAutoAnalyze.disabled = false;
-        this.elements.btnAutoAnalyze.innerHTML = '<span>🎵</span> 按节拍自动分割';
-        alert(`分析完成！生成了 ${analysisResult.boundaries.length} 个分割点\n\n可以手动微调分割点位置`);
+        this.elements.btnAutoAnalyze.innerHTML = `<span>🎵</span> <span data-i18n="player.autoSplit">${I18n.t('player.autoSplit')}</span>`;
+        alert(I18n.t('alert.analysisDone', { n: analysisResult.boundaries.length }));
       }, 500);
 
     } catch (error) {
       console.error('自动分析失败:', error);
       this.elements.analysisProgress.classList.add('hidden');
       this.elements.btnAutoAnalyze.disabled = false;
-      this.elements.btnAutoAnalyze.innerHTML = '<span>🎵</span> 按节拍自动分割';
-      alert('自动分析失败:\n' + error.message);
+      this.elements.btnAutoAnalyze.innerHTML = `<span>🎵</span> <span data-i18n="player.autoSplit">${I18n.t('player.autoSplit')}</span>`;
+      alert(I18n.t('alert.analysisFailed') + error.message);
     }
   },
 
