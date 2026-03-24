@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>动作分解学习工具</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* 自定义样式 */
+    .video-container {
+      transform: scaleX(1);
+    }
+    .video-container.mirrored {
+      transform: scaleX(-1);
+    }
+
+    /* 时间轴样式 */
+    .timeline {
+      position: relative;
+      height: 60px;
+      background: linear-gradient(to right, #1e293b 0%, #334155 100%);
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .timeline-progress {
+      position: absolute;
+      top: 0;
+      left: 0;
+      height: 100%;
+      background: rgba(59, 130, 246, 0.3);
+      border-radius: 8px 0 0 8px;
+      pointer-events: none;
+    }
+
+    .timeline-marker {
+      position: absolute;
+      top: 0;
+      width: 3px;
+      height: 100%;
+      background: #ef4444;
+      cursor: ew-resize;
+      z-index: 10;
+    }
+
+    .timeline-marker:hover {
+      width: 5px;
+      background: #f87171;
+    }
+
+    .timeline-marker::after {
+      content: '';
+      position: absolute;
+      top: -8px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 6px solid transparent;
+      border-right: 6px solid transparent;
+      border-top: 8px solid #ef4444;
+    }
+
+    .timeline-playhead {
+      position: absolute;
+      top: 0;
+      width: 2px;
+      height: 100%;
+      background: #22c55e;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    .timeline-playhead::before {
+      content: '';
+      position: absolute;
+      top: -6px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 12px;
+      height: 12px;
+      background: #22c55e;
+      border-radius: 50%;
+    }
+
+    .segment-highlight {
+      position: absolute;
+      top: 0;
+      height: 100%;
+      background: rgba(59, 130, 246, 0.2);
+      pointer-events: none;
+    }
+
+    /* 按钮激活状态 */
+    .btn-active {
+      background-color: #3b82f6 !important;
+      color: white !important;
+    }
+
+    /* 片段列表 */
+    .segment-item {
+      transition: all 0.2s ease;
+    }
+    .segment-item:hover {
+      background-color: rgba(59, 130, 246, 0.1);
+    }
+    .segment-item.active {
+      background-color: rgba(59, 130, 246, 0.2);
+      border-left: 3px solid #3b82f6;
+    }
+
+    /* 上传区域拖拽高亮 */
+    .upload-zone.drag-over {
+      border-color: #3b82f6;
+      background-color: rgba(59, 130, 246, 0.05);
+    }
+  </style>
+</head>
+<body class="bg-slate-900 text-white min-h-screen">
+  <div class="container mx-auto px-4 py-6 max-w-6xl">
+
+    <!-- 头部标题 -->
+    <header class="mb-6">
+      <h1 class="text-2xl font-bold text-center">
+        <span class="text-blue-400">🎬</span>
+        动作分解学习工具
+      </h1>
+    </header>
+
+    <!-- 上传引导界面（初始可见） -->
+    <div id="uploadSection" class="flex items-center justify-center min-h-[60vh]">
+      <div class="upload-zone text-center p-10 bg-slate-800 rounded-2xl border-2 border-dashed border-slate-600 hover:border-blue-500 transition-colors max-w-md w-full">
+        <div class="text-6xl mb-4">🎬</div>
+        <h2 class="text-xl font-bold mb-2">上传视频开始学习</h2>
+        <p class="text-slate-400 mb-6 text-sm">支持 MP4、MOV、WebM 等常见格式</p>
+        <label for="videoFileInput"
+               class="cursor-pointer inline-block px-6 py-3 min-w-[44px] min-h-[44px] bg-blue-600 hover:bg-blue-500 rounded-xl text-white font-bold transition">
+          选择视频文件
+        </label>
+        <input id="videoFileInput" type="file" accept="video/*" class="hidden">
+        <p class="text-slate-500 text-xs mt-4">视频文件仅在您的浏览器中处理，不会上传到服务器</p>
+      </div>
+    </div>
+
+    <!-- 播放器区域（上传视频后显示） -->
+    <div id="playerSection" class="hidden">
+      <!-- 更换视频按钮 -->
+      <div class="flex justify-end mb-3">
+        <button id="btnChangeVideo"
+                class="px-4 py-2 min-w-[44px] min-h-[44px] bg-slate-700 hover:bg-slate-600 rounded-lg transition text-sm flex items-center gap-2">
+          <span>📂</span> 更换视频
+        </button>
+      </div>
+
+      <!-- 主内容区：移动端单列，平板以上双列 -->
+      <div class="flex flex-col md:flex-row gap-6">
+
+        <!-- 左侧：视频播放区 -->
+        <div class="flex-1 min-w-0">
+          <!-- 视频容器 -->
+          <div class="bg-slate-800 rounded-xl overflow-hidden mb-4">
+            <div id="videoContainer" class="video-container relative aspect-video bg-black cursor-pointer">
+              <video id="videoPlayer" class="w-full h-full object-contain">
+                您的浏览器不支持视频播放
+              </video>
+              <!-- 中央大播放按钮 -->
+              <div id="bigPlayBtn" class="absolute inset-0 flex items-center justify-center bg-black/30 transition-opacity hover:bg-black/40">
+                <div class="w-20 h-20 bg-white/90 rounded-full flex items-center justify-center shadow-2xl hover:scale-110 transition-transform">
+                  <span id="bigPlayIcon" class="text-4xl text-blue-600 ml-1">▶</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 时间轴 -->
+          <div class="bg-slate-800 rounded-xl p-4 mb-4">
+            <div class="flex items-center justify-between mb-2 text-sm text-slate-400">
+              <span id="currentTimeDisplay">00:00</span>
+              <span class="text-xs">点击添加分割点，双击删除</span>
+              <span id="totalTimeDisplay">00:00</span>
+            </div>
+            <div id="timeline" class="timeline">
+              <div id="timelineProgress" class="timeline-progress"></div>
+              <div id="timelinePlayhead" class="timeline-playhead" style="left: 0%"></div>
+              <div id="segmentHighlight" class="segment-highlight" style="display: none;"></div>
+              <div id="timelineMarkers"></div>
+            </div>
+          </div>
+
+          <!-- 播放控制 -->
+          <div class="bg-slate-800 rounded-xl p-4">
+            <!-- 主控制按钮 -->
+            <div class="flex items-center justify-center gap-3 mb-4">
+              <button id="btnPrevSegment"
+                      class="px-4 py-2 min-w-[44px] min-h-[44px] bg-slate-700 hover:bg-slate-600 rounded-lg transition"
+                      title="上一段">
+                ◀◀ 上一段
+              </button>
+              <button id="btnPlay"
+                      class="px-8 py-3 min-w-[44px] min-h-[44px] bg-blue-600 hover:bg-blue-500 rounded-xl text-lg font-bold transition"
+                      title="播放/暂停">
+                ▶ 播放
+              </button>
+              <button id="btnNextSegment"
+                      class="px-4 py-2 min-w-[44px] min-h-[44px] bg-slate-700 hover:bg-slate-600 rounded-lg transition"
+                      title="下一段">
+                下一段 ▶▶
+              </button>
+            </div>
+
+            <!-- 功能按钮组 -->
+            <div class="flex flex-wrap items-center justify-center gap-3">
+              <!-- 循环 -->
+              <button id="btnLoop"
+                      class="px-4 py-2 min-w-[44px] min-h-[44px] bg-slate-700 hover:bg-slate-600 rounded-lg transition flex items-center gap-2">
+                <span>🔄</span> 循环
+              </button>
+
+              <!-- 镜像 -->
+              <button id="btnMirror"
+                      class="px-4 py-2 min-w-[44px] min-h-[44px] bg-slate-700 hover:bg-slate-600 rounded-lg transition flex items-center gap-2">
+                <span>🪞</span> 镜像
+              </button>
+
+              <!-- 速度控制 -->
+              <div class="flex items-center gap-2 bg-slate-700 rounded-lg px-3 py-2 min-h-[44px]">
+                <span>🐢</span>
+                <select id="speedSelect" class="bg-transparent outline-none cursor-pointer">
+                  <option value="0.25">0.25x</option>
+                  <option value="0.5">0.5x</option>
+                  <option value="0.75">0.75x</option>
+                  <option value="1" selected>1x</option>
+                </select>
+              </div>
+
+              <!-- 退回5秒 -->
+              <button id="btnBack5"
+                      class="px-4 py-2 min-w-[44px] min-h-[44px] bg-slate-700 hover:bg-slate-600 rounded-lg transition">
+                -5秒
+              </button>
+
+              <!-- 前进5秒 -->
+              <button id="btnForward5"
+                      class="px-4 py-2 min-w-[44px] min-h-[44px] bg-slate-700 hover:bg-slate-600 rounded-lg transition">
+                +5秒
+              </button>
+            </div>
+
+            <!-- AI自动分析 -->
+            <div class="mt-4 pt-4 border-t border-slate-700">
+              <button id="btnAutoAnalyze"
+                      class="w-full px-4 py-3 min-h-[44px] bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 rounded-lg transition font-bold flex items-center justify-center gap-2">
+                <span>🎵</span> 按节拍自动分割
+              </button>
+              <p class="text-xs text-slate-500 mt-2 text-center md:hidden">
+                建议在电脑上使用 AI 分析功能
+              </p>
+              <!-- 分析进度 -->
+              <div id="analysisProgress" class="hidden mt-3">
+                <div class="flex items-center justify-between text-sm mb-1">
+                  <span id="analysisStatus" class="text-slate-400">正在分析...</span>
+                  <span id="analysisPercent" class="text-blue-400">0%</span>
+                </div>
+                <div class="w-full bg-slate-700 rounded-full h-2">
+                  <div id="analysisBar"
+                       class="bg-gradient-to-r from-purple-500 to-blue-500 h-2 rounded-full transition-all duration-300"
+                       style="width: 0%"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右侧：片段管理 -->
+        <div class="w-full md:w-80 shrink-0">
+          <!-- 当前片段信息 -->
+          <div class="bg-slate-800 rounded-xl p-4 mb-4">
+            <h3 class="text-lg font-bold mb-3 flex items-center gap-2">
+              <span>📝</span> 当前片段
+            </h3>
+            <div id="currentSegmentInfo" class="space-y-3">
+              <div>
+                <label class="text-sm text-slate-400">片段名称</label>
+                <input id="segmentName" type="text" placeholder="未选择片段"
+                       class="w-full mt-1 px-3 py-2 bg-slate-700 rounded-lg outline-none focus:ring-2 focus:ring-blue-500">
+              </div>
+              <div class="grid grid-cols-2 gap-3 text-sm">
+                <div>
+                  <span class="text-slate-400">开始：</span>
+                  <span id="segmentStartTime" class="text-white">--:--</span>
+                </div>
+                <div>
+                  <span class="text-slate-400">结束：</span>
+                  <span id="segmentEndTime" class="text-white">--:--</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 片段列表 -->
+          <div class="bg-slate-800 rounded-xl p-4">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-lg font-bold flex items-center gap-2">
+                <span>📋</span> 片段列表
+              </h3>
+              <span id="segmentCount" class="text-sm text-slate-400">0 个片段</span>
+            </div>
+            <div id="segmentList" class="space-y-2 max-h-[400px] overflow-y-auto">
+              <p class="text-slate-500 text-sm text-center py-4">
+                在时间轴上点击添加分割点
+              </p>
+            </div>
+          </div>
+
+          <!-- 操作按钮 -->
+          <div class="mt-4 space-y-2">
+            <button id="btnExport"
+                    class="w-full px-4 py-2 min-h-[44px] bg-slate-700 hover:bg-slate-600 rounded-lg transition">
+              📤 导出分割数据
+            </button>
+            <button id="btnClear"
+                    class="w-full px-4 py-2 min-h-[44px] bg-red-900/50 hover:bg-red-800/50 rounded-lg transition text-red-300">
+              🗑️ 清除所有分割点
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 底部提示 -->
+    <footer class="mt-6 text-center text-sm text-slate-500">
+      <p>💡 提示：分割点会自动保存到浏览器，刷新页面不会丢失</p>
+    </footer>
+  </div>
+
+  <!-- 脚本（移除 lyrics.js） -->
+  <script src="scripts/storage.js?v=7"></script>
+  <script src="scripts/player.js?v=7"></script>
+  <script src="scripts/timeline.js?v=7"></script>
+  <script src="scripts/audioAnalyzer.js?v=7"></script>
+  <script src="scripts/app.js?v=7"></script>
+</body>
+</html>
