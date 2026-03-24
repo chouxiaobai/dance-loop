@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>舞蹈分段练习</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     /* 自定义样式 */
@@ -123,7 +124,7 @@
     <header class="mb-6 flex items-center justify-between">
       <div class="w-16"></div>
       <h1 class="text-2xl font-bold text-center">
-        <span class="text-blue-400">💃</span>
+        <svg class="inline-block w-8 h-8 -mt-1" viewBox="0 0 200 200" fill="none"><circle cx="100" cy="100" r="96" fill="#08060e"/><path d="M36,108 C32,68 50,36 82,32 C100,30 112,42 116,62 C120,82 112,104 100,116 C88,128 80,144 88,156 C96,166 116,168 136,156 C156,144 168,116 168,92 C168,64 152,42 130,34 C112,28 96,36 86,52 C76,68 74,88 78,106 C82,122 92,132 106,134" stroke="url(#hico)" stroke-width="14" stroke-linecap="round" fill="none"/><circle cx="82" cy="32" r="10" fill="white" opacity="0.9"/><circle cx="100" cy="116" r="8" fill="white" opacity="0.7"/><defs><linearGradient id="hico" x1="36" y1="32" x2="168" y2="168" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#a78bfa"/><stop offset="50%" stop-color="#818cf8"/><stop offset="100%" stop-color="#67e8f9"/></linearGradient></defs></svg>
         <span data-i18n="app.title">舞蹈分段练习</span>
       </h1>
       <button id="btnLangToggle"
@@ -135,7 +136,26 @@
     <!-- 上传引导界面（初始可见） -->
     <div id="uploadSection" class="flex items-center justify-center min-h-[60vh]">
       <div class="upload-zone text-center p-10 bg-slate-800 rounded-2xl border-2 border-dashed border-slate-600 hover:border-blue-500 transition-colors max-w-md w-full">
-        <div class="text-6xl mb-4">💃</div>
+        <div class="flex justify-center mb-4">
+          <svg width="100" height="100" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="100" cy="100" r="96" fill="url(#ulbg)"/>
+            <circle cx="100" cy="100" r="96" fill="url(#ulglow)" opacity="0.3"/>
+            <path d="M36,108 C32,68 50,36 82,32 C100,30 112,42 116,62 C120,82 112,104 100,116 C88,128 80,144 88,156 C96,166 116,168 136,156 C156,144 168,116 168,92 C168,64 152,42 130,34 C112,28 96,36 86,52 C76,68 74,88 78,106 C82,122 92,132 106,134" stroke="url(#ulouter)" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+            <path d="M44,104 C42,72 56,44 82,40 C96,38 106,46 110,62 C114,78 108,98 98,108 C86,120 80,138 86,148 C94,160 112,162 130,150 C148,138 160,114 160,92 C160,68 146,48 128,42 C114,36 102,42 94,56 C84,72 82,90 84,106 C86,118 94,126 104,128" stroke="url(#ulinner)" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.4"/>
+            <path d="M88,156 C96,166 116,168 136,156 C156,144 168,116 168,92" stroke="white" stroke-width="1.5" fill="none" opacity="0.25"/>
+            <circle cx="82" cy="32" r="4.5" fill="white" opacity="0.9"><animate attributeName="opacity" values="0.5;1;0.5" dur="2.5s" repeatCount="indefinite"/></circle>
+            <circle cx="100" cy="116" r="4.5" fill="white" opacity="0.8"><animate attributeName="opacity" values="0.4;0.9;0.4" dur="2.5s" begin="0.6s" repeatCount="indefinite"/></circle>
+            <circle cx="136" cy="156" r="4" fill="white" opacity="0.7"><animate attributeName="opacity" values="0.3;0.8;0.3" dur="2.5s" begin="1.2s" repeatCount="indefinite"/></circle>
+            <circle cx="130" cy="34" r="3.5" fill="white" opacity="0.6"><animate attributeName="opacity" values="0.3;0.7;0.3" dur="2.5s" begin="1.8s" repeatCount="indefinite"/></circle>
+            <circle cx="78" cy="106" r="3.5" fill="white" opacity="0.7"><animate attributeName="opacity" values="0.4;0.8;0.4" dur="2.5s" begin="2.1s" repeatCount="indefinite"/></circle>
+            <defs>
+              <radialGradient id="ulbg" cx="45%" cy="40%"><stop offset="0%" stop-color="#1e1040"/><stop offset="100%" stop-color="#08060e"/></radialGradient>
+              <radialGradient id="ulglow" cx="50%" cy="50%"><stop offset="0%" stop-color="#818cf8" stop-opacity="0.2"/><stop offset="100%" stop-color="transparent"/></radialGradient>
+              <linearGradient id="ulouter" x1="36" y1="32" x2="168" y2="168" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#a78bfa"/><stop offset="30%" stop-color="#818cf8"/><stop offset="60%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#67e8f9"/></linearGradient>
+              <linearGradient id="ulinner" x1="44" y1="40" x2="160" y2="160" gradientUnits="userSpaceOnUse"><stop stop-color="#c4b5fd"/><stop offset="100%" stop-color="#7dd3fc"/></linearGradient>
+            </defs>
+          </svg>
+        </div>
         <h2 class="text-xl font-bold mb-2" data-i18n="upload.title">上传舞蹈视频开始练习</h2>
         <p class="text-slate-400 mb-6 text-sm" data-i18n="upload.formats">支持 MP4、MOV、WebM 等常见格式</p>
         <label for="videoFileInput"

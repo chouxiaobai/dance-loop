@@ -3,3 +3,6 @@
 openspec/
 session-*.md
 *.pyc
+icon-preview*.html
+favicon_io/
+serve.py
