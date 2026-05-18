@@ -292,15 +292,17 @@ const Timeline = {
   },
   
   /**
-   * 格式化时间
+   * 格式化时间(委托给 Player.formatTime 保持一致性)
    * @param {number} seconds - 秒数
-   * @returns {string} 格式化的时间
+   * @param {number} precision - 小数位数
    */
-  formatTime(seconds) {
-    if (isNaN(seconds) || seconds < 0) return '00:00';
-    const mins = Math.floor(seconds / 60);
-    const secs = Math.floor(seconds % 60);
-    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+  formatTime(seconds, precision = 1) {
+    return (typeof Player !== 'undefined') ? Player.formatTime(seconds, precision) : (() => {
+      if (isNaN(seconds) || seconds < 0) return '00:00';
+      const mins = Math.floor(seconds / 60);
+      const secs = Math.floor(seconds % 60);
+      return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    })();
   },
   
   /**

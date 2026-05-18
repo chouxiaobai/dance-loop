@@ -12,6 +12,7 @@ const App = {
     currentSegmentIndex: -1,  // 当前选中的片段索引
     segments: [],             // 片段列表
     blobUrl: null,            // 当前视频的 Blob URL
+    isAnalyzing: false,       // AI 分析中
   },
 
   /**
@@ -69,9 +70,14 @@ const App = {
       btnPrevSegment: document.getElementById('btnPrevSegment'),
       btnNextSegment: document.getElementById('btnNextSegment'),
       btnLoop: document.getElementById('btnLoop'),
+      loopCountSelect: document.getElementById('loopCountSelect'),
       btnMirror: document.getElementById('btnMirror'),
       btnBack5: document.getElementById('btnBack5'),
       btnForward5: document.getElementById('btnForward5'),
+      btnStepBack: document.getElementById('btnStepBack'),
+      btnStepForward: document.getElementById('btnStepForward'),
+      btnFullscreen: document.getElementById('btnFullscreen'),
+      btnAddMarkerNow: document.getElementById('btnAddMarkerNow'),
       speedSelect: document.getElementById('speedSelect'),
 
       // 片段信息
@@ -80,6 +86,7 @@ const App = {
       segmentEndTime: document.getElementById('segmentEndTime'),
       segmentList: document.getElementById('segmentList'),
       segmentCount: document.getElementById('segmentCount'),
+      btnDeleteSegment: document.getElementById('btnDeleteSegment'),
 
       // 操作按钮
       btnExport: document.getElementById('btnExport'),
@@ -107,6 +114,11 @@ const App = {
 
     Player.on('onPlayStateChange', (isPlaying) => {
       this.updatePlayButton(isPlaying);
+    });
+
+    // 有限循环跑完
+    Player.on('onLoopFinished', (n) => {
+      alert(I18n.t('player.loopFinished', { n }));
     });
 
     // 视频加载完成后设置时长，并加载保存的数据
@@ -217,6 +229,11 @@ const App = {
       this.elements.btnLoop.classList.toggle('btn-active', isLooping);
     });
 
+    // 循环次数
+    this.elements.loopCountSelect.addEventListener('change', (e) => {
+      Player.setLoopMaxCount(e.target.value);
+    });
+
     // 镜像
     this.elements.btnMirror.addEventListener('click', () => {
       const isMirrored = Player.toggleMirror();
@@ -238,9 +255,67 @@ const App = {
       Player.seekRelative(5);
     });
 
-    // 片段名称修改
-    this.elements.segmentName.addEventListener('change', (e) => {
-      this.updateCurrentSegmentName(e.target.value);
+    // 上一帧
+    this.elements.btnStepBack.addEventListener('click', () => {
+      Player.stepFrame(-1);
+    });
+
+    // 下一帧
+    this.elements.btnStepForward.addEventListener('click', () => {
+      Player.stepFrame(1);
+    });
+
+    // 标记此刻(在当前播放位置打点)
+    this.elements.btnAddMarkerNow.addEventListener('click', () => {
+      const t = Player.getCurrentTime();
+      Timeline.addMarker(t);
+      this.updateSegmentList();
+      this.saveData();
+    });
+
+    // 全屏切换
+    this.elements.btnFullscreen.addEventListener('click', () => {
+      const video = this.elements.video;
+      const container = this.elements.videoContainer;
+      const fsElement = document.fullscreenElement || document.webkitFullscreenElement;
+      if (fsElement) {
+        (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+        return;
+      }
+      const req = container.requestFullscreen || container.webkitRequestFullscreen;
+      if (req) {
+        req.call(container);
+      } else if (video.webkitEnterFullscreen) {
+        video.webkitEnterFullscreen();
+      }
+    });
+
+    // 全屏状态变化 → 更新按钮文字
+    const updateFullscreenLabel = () => {
+      const inFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+      const labelEl = this.elements.btnFullscreen.querySelector('[data-i18n]');
+      if (labelEl) {
+        labelEl.dataset.i18n = inFs ? 'player.exitFullscreen' : 'player.fullscreen';
+        labelEl.textContent = I18n.t(labelEl.dataset.i18n);
+      }
+      this.elements.btnFullscreen.classList.toggle('btn-active', inFs);
+    };
+    document.addEventListener('fullscreenchange', updateFullscreenLabel);
+    document.addEventListener('webkitfullscreenchange', updateFullscreenLabel);
+
+    // 删除当前片段终点的分割点(=合并到下一段)
+    this.elements.btnDeleteSegment.addEventListener('click', () => {
+      this.deleteCurrentSegmentMarker();
+    });
+
+    // 片段名称修改(实时,带防抖)
+    let segmentNameDebounce = null;
+    this.elements.segmentName.addEventListener('input', (e) => {
+      const newName = e.target.value;
+      clearTimeout(segmentNameDebounce);
+      segmentNameDebounce = setTimeout(() => {
+        this.updateCurrentSegmentName(newName);
+      }, 300);
     });
 
     // 导出
@@ -259,10 +334,14 @@ const App = {
       }
     });
 
-    // AI自动分析
+    // AI自动分析 / 取消
     if (this.elements.btnAutoAnalyze) {
       this.elements.btnAutoAnalyze.addEventListener('click', () => {
-        this.runAutoAnalysis();
+        if (this.state.isAnalyzing) {
+          AudioAnalyzer.abort();
+        } else {
+          this.runAutoAnalysis();
+        }
       });
     }
 
@@ -338,8 +417,8 @@ const App = {
    * 时间更新回调
    */
   onTimeUpdate(currentTime) {
-    // 更新时间显示
-    this.elements.currentTimeDisplay.textContent = Player.formatTime(currentTime);
+    // 更新时间显示(0.1s 精度,方便对齐动作)
+    this.elements.currentTimeDisplay.textContent = Player.formatTime(currentTime, 1);
 
     // 更新时间轴进度
     Timeline.updateProgress(currentTime);
@@ -385,7 +464,7 @@ const App = {
         <div class="flex items-center justify-between">
           <span class="font-medium">${range.name}</span>
           <span class="text-xs text-slate-400">
-            ${Player.formatTime(range.startTime)} - ${Player.formatTime(range.endTime)}
+            ${Player.formatTime(range.startTime, 1)} - ${Player.formatTime(range.endTime, 1)}
           </span>
         </div>
       </div>
@@ -426,8 +505,9 @@ const App = {
 
     // 更新片段信息
     this.elements.segmentName.value = range.name;
-    this.elements.segmentStartTime.textContent = Player.formatTime(range.startTime);
-    this.elements.segmentEndTime.textContent = Player.formatTime(range.endTime);
+    this.elements.segmentStartTime.textContent = Player.formatTime(range.startTime, 1);
+    this.elements.segmentEndTime.textContent = Player.formatTime(range.endTime, 1);
+    this.elements.btnDeleteSegment.classList.remove('hidden');
 
     // 更新列表样式
     this.updateSegmentList();
@@ -482,7 +562,38 @@ const App = {
     this.elements.segmentName.value = '';
     this.elements.segmentStartTime.textContent = '--:--';
     this.elements.segmentEndTime.textContent = '--:--';
+    this.elements.btnDeleteSegment.classList.add('hidden');
     Timeline.highlightSegment(null);
+  },
+
+  /**
+   * 删除当前片段的终点分割点(=合并到下一段)
+   */
+  deleteCurrentSegmentMarker() {
+    if (this.state.currentSegmentIndex < 0) return;
+    const ranges = Timeline.getSegmentRanges();
+    const range = ranges[this.state.currentSegmentIndex];
+    if (!range) return;
+
+    // 该片段的终点是某个 marker;最后一段终点是视频末尾(没有 marker 可删)
+    const marker = Timeline.segments.find(m => Math.abs(m.time - range.endTime) < 0.1);
+    if (!marker) {
+      // 当前片段是最后一段,终点是视频结尾,没有可删的分割点
+      // 改为删除该片段的起点 marker(即与上一段合并)
+      const startMarker = Timeline.segments.find(m => Math.abs(m.time - range.startTime) < 0.1);
+      if (!startMarker) return;
+      if (!confirm(I18n.t('confirm.deleteMarker'))) return;
+      Timeline.removeMarker(startMarker.id);
+    } else {
+      if (!confirm(I18n.t('confirm.deleteMarker'))) return;
+      Timeline.removeMarker(marker.id);
+    }
+
+    this.updateSegmentList();
+    this.saveData();
+    this.state.currentSegmentIndex = -1;
+    this.clearSegmentInfo();
+    Player.setCurrentSegment(null);
   },
 
   /**
@@ -597,10 +708,16 @@ const App = {
       Timeline.clearMarkers();
     }
 
-    // 显示进度
+    // 进入分析状态:按钮变为"取消"
+    this.state.isAnalyzing = true;
     this.elements.analysisProgress.classList.remove('hidden');
-    this.elements.btnAutoAnalyze.disabled = true;
-    this.elements.btnAutoAnalyze.innerHTML = `<span>⏳</span> <span>${I18n.t('player.analyzing')}</span>`;
+    this.elements.btnAutoAnalyze.innerHTML = `<span>${I18n.t('player.cancelAnalyze')}</span>`;
+
+    const restoreButton = () => {
+      this.state.isAnalyzing = false;
+      this.elements.analysisProgress.classList.add('hidden');
+      this.elements.btnAutoAnalyze.innerHTML = `<span>🎵</span> <span data-i18n="player.autoSplit">${I18n.t('player.autoSplit')}</span>`;
+    };
 
     try {
       const videoSrc = this.elements.video.currentSrc || this.elements.video.src;
@@ -622,17 +739,18 @@ const App = {
       this.saveData();
 
       setTimeout(() => {
-        this.elements.analysisProgress.classList.add('hidden');
-        this.elements.btnAutoAnalyze.disabled = false;
-        this.elements.btnAutoAnalyze.innerHTML = `<span>🎵</span> <span data-i18n="player.autoSplit">${I18n.t('player.autoSplit')}</span>`;
+        restoreButton();
         alert(I18n.t('alert.analysisDone', { n: analysisResult.boundaries.length }));
       }, 500);
 
     } catch (error) {
+      restoreButton();
+      if (error && error.name === 'AbortError') {
+        // 用户主动取消,静默
+        console.log('AI 分析已取消');
+        return;
+      }
       console.error('自动分析失败:', error);
-      this.elements.analysisProgress.classList.add('hidden');
-      this.elements.btnAutoAnalyze.disabled = false;
-      this.elements.btnAutoAnalyze.innerHTML = `<span>🎵</span> <span data-i18n="player.autoSplit">${I18n.t('player.autoSplit')}</span>`;
       alert(I18n.t('alert.analysisFailed') + error.message);
     }
   },

@@ -2,9 +2,14 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>舞蹈分段练习</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="apple-touch-icon" href="favicon.svg">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="舞蹈练习">
+  <meta name="theme-color" content="#0f172a">
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     /* 自定义样式 */
@@ -18,10 +23,11 @@
     /* 时间轴样式 */
     .timeline {
       position: relative;
-      height: 60px;
+      height: 80px;
       background: linear-gradient(to right, #1e293b 0%, #334155 100%);
       border-radius: 8px;
       cursor: pointer;
+      touch-action: manipulation;
     }
 
     .timeline-progress {
@@ -44,7 +50,18 @@
       z-index: 10;
     }
 
-    .timeline-marker:hover {
+    /* 扩大触摸命中区域到 22px 宽,但视觉仍是 3px */
+    .timeline-marker::before {
+      content: '';
+      position: absolute;
+      top: -12px;
+      bottom: -12px;
+      left: -10px;
+      right: -10px;
+    }
+
+    .timeline-marker:hover,
+    .timeline-marker.touch-active {
       width: 5px;
       background: #f87171;
     }
@@ -186,7 +203,7 @@
           <!-- 视频容器 -->
           <div class="bg-slate-800 rounded-xl overflow-hidden mb-4">
             <div id="videoContainer" class="video-container relative aspect-video bg-black cursor-pointer">
-              <video id="videoPlayer" class="w-full h-full object-contain">
+              <video id="videoPlayer" class="w-full h-full object-contain" playsinline webkit-playsinline>
                 您的浏览器不支持视频播放
               </video>
               <!-- 中央大播放按钮 -->
@@ -201,8 +218,8 @@
           <!-- 时间轴 -->
           <div class="bg-slate-800 rounded-xl p-4 mb-4">
             <div class="flex items-center justify-between mb-2 text-sm text-slate-400">
-              <span id="currentTimeDisplay">00:00</span>
-              <span class="text-xs" data-i18n="timeline.tip">点击添加分割点，双击删除</span>
+              <span id="currentTimeDisplay">00:00.0</span>
+              <span class="text-xs" data-i18n="timeline.tip">点击时间轴打点 · 右侧面板可删除</span>
               <span id="totalTimeDisplay">00:00</span>
             </div>
             <div id="timeline" class="timeline">
@@ -211,6 +228,11 @@
               <div id="segmentHighlight" class="segment-highlight" style="display: none;"></div>
               <div id="timelineMarkers"></div>
             </div>
+            <button id="btnAddMarkerNow"
+                    class="w-full mt-3 px-4 py-3 min-h-[44px] bg-blue-600 hover:bg-blue-500 rounded-lg transition font-bold flex items-center justify-center gap-2"
+                    title="在当前播放位置添加分割点">
+              <span>📍</span> <span data-i18n="player.markNow">标记此刻</span>
+            </button>
           </div>
 
           <!-- 播放控制 -->
@@ -237,11 +259,22 @@
 
             <!-- 功能按钮组 -->
             <div class="flex flex-wrap items-center justify-center gap-3">
-              <!-- 循环 -->
-              <button id="btnLoop"
-                      class="px-4 py-2 min-w-[44px] min-h-[44px] bg-slate-700 hover:bg-slate-600 rounded-lg transition flex items-center gap-2">
-                <span>🔄</span> <span data-i18n="player.loop">循环</span>
-              </button>
+              <!-- 循环 + 次数 -->
+              <div class="flex items-center bg-slate-700 rounded-lg min-h-[44px] overflow-hidden">
+                <button id="btnLoop"
+                        class="px-4 py-2 min-h-[44px] hover:bg-slate-600 transition flex items-center gap-2">
+                  <span>🔄</span> <span data-i18n="player.loop">循环</span>
+                </button>
+                <div class="w-px h-6 bg-slate-600/70"></div>
+                <select id="loopCountSelect"
+                        class="bg-transparent outline-none cursor-pointer pl-2 pr-3 py-2 text-sm"
+                        title="循环次数">
+                  <option value="0">∞</option>
+                  <option value="3">3次</option>
+                  <option value="5">5次</option>
+                  <option value="10">10次</option>
+                </select>
+              </div>
 
               <!-- 镜像 -->
               <button id="btnMirror"
@@ -266,10 +299,31 @@
                 <span data-i18n="player.back5">-5秒</span>
               </button>
 
+              <!-- 上一帧 -->
+              <button id="btnStepBack"
+                      class="px-3 py-2 min-w-[44px] min-h-[44px] bg-slate-700 hover:bg-slate-600 rounded-lg transition text-sm"
+                      title="上一帧（暂停时使用）">
+                <span data-i18n="player.stepBack">⏮ 帧</span>
+              </button>
+
+              <!-- 下一帧 -->
+              <button id="btnStepForward"
+                      class="px-3 py-2 min-w-[44px] min-h-[44px] bg-slate-700 hover:bg-slate-600 rounded-lg transition text-sm"
+                      title="下一帧（暂停时使用）">
+                <span data-i18n="player.stepForward">帧 ⏭</span>
+              </button>
+
               <!-- 前进5秒 -->
               <button id="btnForward5"
                       class="px-4 py-2 min-w-[44px] min-h-[44px] bg-slate-700 hover:bg-slate-600 rounded-lg transition">
                 <span data-i18n="player.forward5">+5秒</span>
+              </button>
+
+              <!-- 全屏 -->
+              <button id="btnFullscreen"
+                      class="px-4 py-2 min-w-[44px] min-h-[44px] bg-slate-700 hover:bg-slate-600 rounded-lg transition flex items-center gap-2"
+                      title="全屏">
+                <span>⛶</span> <span data-i18n="player.fullscreen">全屏</span>
               </button>
             </div>
 
@@ -321,6 +375,11 @@
                   <span id="segmentEndTime" class="text-white">--:--</span>
                 </div>
               </div>
+              <button id="btnDeleteSegment"
+                      class="hidden w-full px-3 py-2 min-h-[40px] bg-red-900/40 hover:bg-red-800/50 rounded-lg transition text-red-300 text-sm"
+                      title="删除该片段的终点分割点（与下一段合并）">
+                <span data-i18n="segment.deleteMarker">🗑 删除此分割点</span>
+              </button>
             </div>
           </div>
 
@@ -360,11 +419,11 @@
     </footer>
   </div>
 
-  <script src="scripts/i18n.js?v=8"></script>
-  <script src="scripts/storage.js?v=8"></script>
-  <script src="scripts/player.js?v=8"></script>
-  <script src="scripts/timeline.js?v=8"></script>
-  <script src="scripts/audioAnalyzer.js?v=8"></script>
-  <script src="scripts/app.js?v=8"></script>
+  <script src="scripts/i18n.js?v=9"></script>
+  <script src="scripts/storage.js?v=9"></script>
+  <script src="scripts/player.js?v=9"></script>
+  <script src="scripts/timeline.js?v=9"></script>
+  <script src="scripts/audioAnalyzer.js?v=9"></script>
+  <script src="scripts/app.js?v=9"></script>
 </body>
 </html>

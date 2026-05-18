@@ -28,12 +28,19 @@ const I18n = {
       'player.mirror': '镜像',
       'player.back5': '-5秒',
       'player.forward5': '+5秒',
+      'player.stepBack': '⏮ 帧',
+      'player.stepForward': '帧 ⏭',
+      'player.markNow': '标记此刻',
+      'player.fullscreen': '全屏',
+      'player.exitFullscreen': '退出全屏',
       'player.autoSplit': '按节拍自动分割',
+      'player.cancelAnalyze': '⏹ 取消分析',
       'player.autoSplitTip': '建议在电脑上使用 AI 分析功能',
       'player.analyzing': '⏳ 节拍分析中...',
+      'player.loopFinished': '已完成 {n} 次循环',
 
       // 时间轴
-      'timeline.tip': '点击添加分割点，双击删除',
+      'timeline.tip': '点击时间轴打点 · 右侧面板可删除',
 
       // 片段
       'segment.current': '当前片段',
@@ -45,6 +52,7 @@ const I18n = {
       'segment.count': '{n} 个片段',
       'segment.empty': '在时间轴上点击添加分割点',
       'segment.defaultName': '动作{n}',
+      'segment.deleteMarker': '🗑 删除此分割点',
 
       // 操作
       'action.export': '📤 导出分割数据',
@@ -52,6 +60,7 @@ const I18n = {
 
       // 对话框
       'confirm.clear': '确定清除所有分割点吗？此操作不可恢复。',
+      'confirm.deleteMarker': '删除该分割点？\n该片段将与下一段合并。',
       'confirm.autoAnalyze': '自动分析将清除现有分割点，确定继续吗？',
       'alert.analyzerError': '音频分析模块未加载，请刷新页面重试',
       'alert.noBoundaries': '未检测到动作边界，请确认视频有音频轨道',
@@ -84,12 +93,19 @@ const I18n = {
       'player.mirror': 'Mirror',
       'player.back5': '-5s',
       'player.forward5': '+5s',
+      'player.stepBack': '⏮ Frame',
+      'player.stepForward': 'Frame ⏭',
+      'player.markNow': 'Mark Here',
+      'player.fullscreen': 'Fullscreen',
+      'player.exitFullscreen': 'Exit Fullscreen',
       'player.autoSplit': 'Auto-split by Beat',
+      'player.cancelAnalyze': '⏹ Cancel',
       'player.autoSplitTip': 'AI analysis works best on desktop',
       'player.analyzing': '⏳ Analyzing beats...',
+      'player.loopFinished': 'Loop done ({n} times)',
 
       // Timeline
-      'timeline.tip': 'Click to add marker, double-click to remove',
+      'timeline.tip': 'Click timeline to add marker · Delete from side panel',
 
       // Segments
       'segment.current': 'Current Segment',
@@ -101,6 +117,7 @@ const I18n = {
       'segment.count': '{n} segments',
       'segment.empty': 'Click on timeline to add markers',
       'segment.defaultName': 'Move {n}',
+      'segment.deleteMarker': '🗑 Delete this marker',
 
       // Actions
       'action.export': '📤 Export Data',
@@ -108,6 +125,7 @@ const I18n = {
 
       // Dialogs
       'confirm.clear': 'Clear all markers? This cannot be undone.',
+      'confirm.deleteMarker': 'Delete this marker?\nThis segment will merge with the next.',
       'confirm.autoAnalyze': 'This will replace existing markers. Continue?',
       'alert.analyzerError': 'Audio analyzer not loaded. Please refresh.',
       'alert.noBoundaries': 'No beats detected. Make sure the video has audio.',

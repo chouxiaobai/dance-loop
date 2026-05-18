@@ -3,17 +3,34 @@
  * 原理：检测音乐 BPM，每 8 拍（一个舞蹈短句）生成一个分割点
  */
 const AudioAnalyzer = {
+  _aborted: false,
+
+  abort() {
+    this._aborted = true;
+  },
+
+  _checkAbort() {
+    if (this._aborted) {
+      const err = new Error('ABORTED');
+      err.name = 'AbortError';
+      throw err;
+    }
+  },
 
   async analyze(videoSrc, onProgress) {
+    this._aborted = false;
     onProgress('正在加载音频...', 10);
+    this._checkAbort();
 
     const response = await fetch(videoSrc);
     if (!response.ok) throw new Error('无法读取视频文件，请确认使用本地服务器（python3 -m http.server）访问');
     const arrayBuffer = await response.arrayBuffer();
+    this._checkAbort();
 
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
     await audioCtx.close();
+    this._checkAbort();
 
     onProgress('正在分析节拍...', 40);
 
@@ -35,6 +52,7 @@ const AudioAnalyzer = {
       energy[i] = Math.sqrt(sum / hopSamples);
     }
 
+    this._checkAbort();
     onProgress('正在估算 BPM...', 65);
 
     // onset strength = 能量正向变化（相当于简化版 spectral flux）
@@ -48,6 +66,7 @@ const AudioAnalyzer = {
     const beatDuration = 60 / bpm;          // 秒/拍
     const phraseDuration = beatDuration * 8; // 8拍 = 一个舞蹈短句
 
+    this._checkAbort();
     onProgress('正在生成分割点...', 85);
 
     // 找第一个强 onset 作为对齐起点

@@ -15,13 +15,16 @@ const Player = {
     playbackRate: 1,
     currentSegment: null,  // 当前选中的片段 { startTime, endTime }
     isSwitching: false,    // 切换片段中，暂停循环检查
+    loopMaxCount: 0,       // 0 = 无限循环, >0 = 循环 N 次后停
+    loopRemaining: 0,      // 剩余循环次数(从 loopMaxCount 递减)
   },
-  
+
   // 回调函数
   callbacks: {
     onTimeUpdate: null,
     onPlayStateChange: null,
     onSegmentEnd: null,
+    onLoopFinished: null,  // 有限循环跑完后触发
   },
   
   /**
@@ -48,6 +51,18 @@ const Player = {
       // 循环检查：切换片段期间跳过
       if (this.state.isLooping && this.state.currentSegment && !this.state.isSwitching) {
         if (this.video.currentTime >= this.state.currentSegment.endTime) {
+          // 有限循环：递减剩余次数,跑完则暂停
+          if (this.state.loopMaxCount > 0) {
+            this.state.loopRemaining--;
+            if (this.state.loopRemaining <= 0) {
+              this.video.pause();
+              this.state.loopRemaining = this.state.loopMaxCount; // 重置,便于再次播放
+              if (this.callbacks.onLoopFinished) {
+                this.callbacks.onLoopFinished(this.state.loopMaxCount);
+              }
+              return;
+            }
+          }
           this.video.currentTime = this.state.currentSegment.startTime;
           if (this.callbacks.onSegmentEnd) {
             this.callbacks.onSegmentEnd();
@@ -178,16 +193,41 @@ const Player = {
    */
   toggleLoop() {
     this.state.isLooping = !this.state.isLooping;
+    if (this.state.isLooping) {
+      this.state.loopRemaining = this.state.loopMaxCount;
+    }
     console.log('循环模式:', this.state.isLooping ? '开启' : '关闭');
     return this.state.isLooping;
   },
-  
+
   /**
    * 设置循环模式
    * @param {boolean} looping - 是否循环
    */
   setLoop(looping) {
     this.state.isLooping = looping;
+    if (looping) {
+      this.state.loopRemaining = this.state.loopMaxCount;
+    }
+  },
+
+  /**
+   * 设置循环最大次数(0 = 无限)
+   */
+  setLoopMaxCount(count) {
+    this.state.loopMaxCount = Math.max(0, parseInt(count, 10) || 0);
+    this.state.loopRemaining = this.state.loopMaxCount;
+  },
+
+  /**
+   * 帧步进(逐帧前进/后退)
+   * 假设 30fps(消费级舞蹈视频常见值);精确帧数需 video.getVideoPlaybackQuality
+   * @param {number} direction - 1 = 下一帧, -1 = 上一帧
+   */
+  stepFrame(direction = 1) {
+    this.pause();
+    const delta = (1 / 30) * direction;
+    this.seekTo(this.video.currentTime + delta);
   },
   
   /**
@@ -197,6 +237,8 @@ const Player = {
   setCurrentSegment(segment) {
     this.state.isSwitching = true;
     this.state.currentSegment = segment;
+    // 切片段时重置循环剩余次数,新的循环从头开始计
+    this.state.loopRemaining = this.state.loopMaxCount;
     if (segment) {
       this.video.currentTime = segment.startTime;
     }
@@ -219,15 +261,23 @@ const Player = {
   },
   
   /**
-   * 格式化时间为 mm:ss 格式
+   * 格式化时间
    * @param {number} seconds - 秒数
+   * @param {number} precision - 小数位数(0 = mm:ss, 1 = mm:ss.t)
    * @returns {string} 格式化的时间字符串
    */
-  formatTime(seconds) {
-    if (isNaN(seconds) || seconds < 0) return '00:00';
+  formatTime(seconds, precision = 0) {
+    if (isNaN(seconds) || seconds < 0) {
+      return precision > 0 ? '00:00.0' : '00:00';
+    }
     const mins = Math.floor(seconds / 60);
-    const secs = Math.floor(seconds % 60);
-    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    const secs = seconds % 60;
+    const intSecs = Math.floor(secs);
+    const minsStr = mins.toString().padStart(2, '0');
+    const secsStr = intSecs.toString().padStart(2, '0');
+    if (precision === 0) return `${minsStr}:${secsStr}`;
+    const decimal = Math.floor((secs - intSecs) * Math.pow(10, precision));
+    return `${minsStr}:${secsStr}.${decimal.toString().padStart(precision, '0')}`;
   },
   
   /**
